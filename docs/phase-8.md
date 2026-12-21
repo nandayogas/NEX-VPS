@@ -21,23 +21,24 @@ Alasan langkah ini didahulukan: Fase 3 (terminal), Fase 5 (monitor), dan Fase 7 
 4. Tekan **Start** pada nginx dan sshd, lalu **Stop** pada keduanya. Notifikasi hanya boleh hilang setelah layanan terakhir berhenti.
 5. Tutup aplikasi dari daftar aplikasi terbaru saat tidak ada layanan berjalan. Notifikasi tidak boleh tampil.
 
-## Langkah 2: Memory Manager
+## Langkah 2: Batas memori dan watchdog
 
-Langkah ini memakai data yang sudah dibaca di Fase 5 dan memberi kontrol yang lebih dari sekadar melihat angka.
+Langkah ini memakai foreground service dari langkah 1 untuk memantau RSS setiap layanan dan menghentikan layanan yang melewati batas.
 
-- **Riwayat memori** disimpan selama service hidup. Grafik RAM perangkat dan RAM tiap proses memakai data yang sama, sehingga tidak ada pembacaan ulang dari `/proc` untuk tiap layar.
-- **Batas memori per layanan** bisa diatur di kartu layanan, misalnya nginx 128 MB dan sshd 64 MB. Batas ini tersimpan di `runtime/services/<nama>.limit`.
-- **Watchdog** berjalan di foreground service dan memeriksa RSS setiap layanan setiap 5 detik. Jika RSS melewati batas, layanan dihentikan dengan jalur Stop yang sama dari Fase 7, dan kejadian itu dicatat di log layanan dengan pesan yang jelas.
-- **Peringatan RAM rendah**: jika `MemAvailable` turun di bawah 15% dari `MemTotal`, notifikasi menampilkan peringatan. Aplikasi tidak menghentikan layanan secara otomatis pada kondisi ini. Keputusan tetap di tangan pengguna.
-- **Swap** tidak disediakan. Aplikasi tanpa root tidak bisa membuat swapfile atau mengubah zram. Yang bisa dilakukan hanya membaca nilai swap dari `/proc/meminfo` dan menampilkannya.
+- **Batas RAM per layanan** diatur dari kolom "Batas RAM MB" di kartu layanan. Nilai 0 berarti tanpa batas. Rentang yang diterima 16 sampai 4096 MB. Nilai disimpan di `runtime/services/<nama>.limit`.
+- **Watchdog** berjalan di `SandboxService` dan memeriksa RSS setiap 5 detik lewat `/proc/<pid>/status`. Jika RSS melewati batas, layanan dihentikan dengan jalur Stop yang sama dari Fase 7, lalu kejadian dicatat di log layanan dengan prefiks `[NEX]`.
+- **Peringatan RAM rendah**: jika `MemAvailable` di bawah 15% dari `MemTotal`, notifikasi berubah dan memberi tahu. Layanan tidak dihentikan otomatis hanya karena kondisi ini.
+- **Pencatatan pemakai** per ID layanan. Stop oleh watchdog dan Stop dari UI sama-sama aman dilakukan dua kali, dan layanan lain tidak ikut berhenti.
+- **Swap** tidak disediakan. Aplikasi tanpa root tidak bisa membuat swapfile atau mengubah zram.
+- **Riwayat memori** belum dibuat. Grafik per layanan dan penyimpanan riwayat ditunda ke perbaikan berikutnya.
 
 ### Pengujian langkah 2
-1. Pasang `nginx`, lalu tekan **Start**. Atur batas memori nginx ke 20 MB di kartu layanan, lalu tekan Done.
-2. Dari terminal, jalankan `dd if=/dev/zero of=/dev/null bs=1M count=500`. Pastikan nginx tidak melewati batas. Lalu paksa nginx melewati batas dengan membuat banyak koneksi ke `http://127.0.0.1:8080` (misalnya `ab` jika tersedia, atau loop `curl`).
-3. Dalam beberapa detik setelah RSS melewati 20 MB, status nginx harus **Berhenti**, dan log layanan harus memuat pesan batas memori terlampaui.
-4. Tekan **Hapus batas** di kartu layanan. Start nginx lagi, lalu pastikan tidak ada penghentian otomatis.
-5. Turunkan `MemAvailable` dengan membuka banyak aplikasi lain di latar belakang. Notifikasi peringatan RAM rendah harus muncul, dan layanan yang berjalan tidak boleh berhenti sendiri.
-6. Tutup aplikasi, buka lagi, lalu pastikan batas memori masih tersimpan dan grafik riwayat dimulai dari kosong.
+1. Pasang `nginx`, tekan **Start**, lalu isi Batas RAM dengan 16 dan tekan Enter. Pesan konfirmasi harus muncul.
+2. Dari terminal, buat nginx melewati 16 MB dengan banyak permintaan ke `http://127.0.0.1:8080`, misalnya loop `curl`.
+3. Dalam sekitar 10 detik setelah RSS melewati batas, status nginx harus **Berhenti**, dan log layanan harus memuat baris `[NEX] Dihentikan: RAM ... melewati batas 16 MB`.
+4. Set Batas RAM kembali ke 0, start nginx, lalu pastikan tidak ada penghentian otomatis.
+5. Dengan dua layanan berjalan (nginx dan sshd), batasi nginx lalu biarkan terlewati. sshd harus tetap berjalan, dan notifikasi tetap ada.
+6. Buka banyak aplikasi lain di latar belakang sampai RAM menipis. Notifikasi harus berubah menjadi peringatan RAM rendah.
 
 ## Belum termasuk
 - Layanan yang berjalan otomatis setelah perangkat restart (boot receiver).

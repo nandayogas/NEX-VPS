@@ -107,6 +107,7 @@ fun HomeScreen(viewModel: MonitorViewModel = viewModel()) {
                 onStop = serviceVm::stop,
                 onRestart = serviceVm::restart,
                 onSavePort = serviceVm::savePort,
+                onSaveLimit = serviceVm::saveLimit,
                 onLog = serviceVm::showLog
             )
         }
@@ -200,6 +201,7 @@ private fun ServicesCard(
     onStop: (String) -> Unit,
     onRestart: (String) -> Unit,
     onSavePort: (String, String) -> Unit,
+    onSaveLimit: (String, String) -> Unit,
     onLog: (String) -> Unit
 ) {
     Card(
@@ -222,6 +224,7 @@ private fun ServicesCard(
                     onStop = { onStop(card.spec.id) },
                     onRestart = { onRestart(card.spec.id) },
                     onSavePort = { text -> onSavePort(card.spec.id, text) },
+                    onSaveLimit = { text -> onSaveLimit(card.spec.id, text) },
                     onLog = { onLog(card.spec.id) }
                 )
             }
@@ -241,6 +244,7 @@ private fun ServiceRow(
     onStop: () -> Unit,
     onRestart: () -> Unit,
     onSavePort: (String) -> Unit,
+    onSaveLimit: (String) -> Unit,
     onLog: () -> Unit
 ) {
     var draft by rememberSaveable(card.port) { mutableStateOf(card.port.toString()) }
@@ -274,6 +278,19 @@ private fun ServiceRow(
                 modifier = Modifier.width(120.dp)
             )
         }
+        var limitDraft by rememberSaveable(card.limitMb) { mutableStateOf(card.limitMb.toString()) }
+        OutlinedTextField(
+            value = limitDraft,
+            onValueChange = { limitDraft = it.filter(Char::isDigit).take(4) },
+            singleLine = true,
+            label = { Text("Batas RAM MB (0 = tanpa batas)") },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { onSaveLimit(limitDraft) }),
+            modifier = Modifier.fillMaxWidth()
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (card.running) {
                 OutlinedButton(

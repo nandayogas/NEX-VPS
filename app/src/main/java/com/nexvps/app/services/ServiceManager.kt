@@ -197,6 +197,27 @@ class ServiceManager(private val paths: RuntimePaths) {
         return file.readLines().takeLast(lines).joinToString("\n")
     }
 
+    private fun limitFile(spec: ServiceSpec): File = File(servicesDir, "${spec.id}.limit")
+
+    /** Batas RAM dalam MB. 0 berarti tanpa batas. */
+    fun readLimitMb(spec: ServiceSpec): Int =
+        runCatching { limitFile(spec).readText().trim().toInt() }.getOrDefault(0)
+
+    fun writeLimitMb(spec: ServiceSpec, mb: Int) {
+        servicesDir.mkdirs()
+        limitFile(spec).writeText(mb.toString())
+    }
+
+    /** RSS proses layanan dari /proc/<pid>/status, atau null jika layanan tidak berjalan. */
+    fun rssKb(spec: ServiceSpec): Long? {
+        val pid = status(spec).pid ?: return null
+        return runCatching { MemoryLimit.rssKbFromStatus(File("/proc/$pid/status").readText()) }.getOrNull()
+    }
+
+    fun appendLog(spec: ServiceSpec, line: String) {
+        runCatching { logFile(spec).appendText("[NEX] $line\n") }
+    }
+
     companion object {
         /** Process proot yang dimulai aplikasi. Disimpan agar tidak dibuang GC selama aplikasi hidup. */
         private val running = ConcurrentHashMap<String, Process>()

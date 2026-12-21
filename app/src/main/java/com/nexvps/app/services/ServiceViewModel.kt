@@ -18,7 +18,9 @@ data class ServiceCardState(
     val running: Boolean = false,
     val pid: Int? = null,
     /** Port yang tersimpan. Dipakai saat layanan dimulai. */
-    val port: Int = spec.defaultPort
+    val port: Int = spec.defaultPort,
+    /** Batas RAM dalam MB. 0 berarti tanpa batas. */
+    val limitMb: Int = 0
 )
 
 data class ServiceUiState(
@@ -48,7 +50,8 @@ class ServiceViewModel(application: Application) : AndroidViewModel(application)
                         installed = manager.isInstalled(spec),
                         running = st.running,
                         pid = st.pid,
-                        port = portOf(spec)
+                        port = portOf(spec),
+                        limitMb = manager.readLimitMb(spec)
                     )
                 }
             }
@@ -58,19 +61,38 @@ class ServiceViewModel(application: Application) : AndroidViewModel(application)
 
     fun start(id: String) = runOperation(id, "Memulai") { spec ->
         manager.start(spec, portOf(spec)).getOrThrow()
-        SandboxService.acquire(getApplication())
+        SandboxService.acquire(getApplication(), spec.id)
     }
 
     fun stop(id: String) = runOperation(id, "Menghentikan") { spec ->
         manager.stop(spec).getOrThrow()
-        SandboxService.release(getApplication())
+        SandboxService.release(getApplication(), spec.id)
     }
 
     fun restart(id: String) = runOperation(id, "Memulai ulang") { spec ->
         manager.stop(spec).getOrThrow()
-        SandboxService.release(getApplication())
+        SandboxService.release(getApplication(), spec.id)
         manager.start(spec, portOf(spec)).getOrThrow()
-        SandboxService.acquire(getApplication())
+        SandboxService.acquire(getApplication(), spec.id)
+    }
+
+    /** Menyimpan batas RAM. Watchdog membacanya saat berikutnya berjalan. */
+    fun saveLimit(id: String, text: String) {
+        val spec = specOf(id) ?: return
+        val mb = MemoryLimit.parseMb(text)
+        if (mb == null) {
+            _state.update {
+                it.copy(message = "Batas RAM harus 0 (tanpa batas) atau ${MemoryLimit.MIN_MB}-${MemoryLimit.MAX_MB} MB.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { manager.writeLimitMb(spec, mb) }
+            _state.update {
+                it.copy(message = if (mb == 0) "Batas RAM ${spec.title} dihapus." else "Batas RAM ${spec.title} $mb MB.")
+            }
+            refresh()
+        }
     }
 
     /** Menyimpan port. Perubahan berlaku saat layanan dimulai berikutnya. */
