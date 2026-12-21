@@ -37,10 +37,26 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Siapkan kunci tanda tangan
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 dan KEYSTORE_PASSWORD belum diisi"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nexvps.keystore"
+          echo "NEX_KEYSTORE_FILE=$RUNNER_TEMP/nexvps.keystore" >> "$GITHUB_ENV"
+
       - name: Build debug APK
+        env:
+          NEX_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Run unit tests
+        env:
+          NEX_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Upload APK

@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Nomor build dari GitHub Actions, naik otomatis tiap build. Build lokal memakai 0.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+// Kunci tanda tangan tetap. Tanpa ini tiap mesin build memakai kunci berbeda dan update ditolak Android.
+val keystorePath: String? = System.getenv("NEX_KEYSTORE_FILE")
+
 android {
     namespace = "com.nexvps.app"
     compileSdk = 35
@@ -20,10 +25,21 @@ android {
         applicationId = "com.nexvps.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0-phase7"
+        versionCode = 100 + buildNumber
+        versionName = "0.7.0-phase7.$buildNumber"
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("NEX_KEYSTORE_PASSWORD")
+                keyAlias = "nexvps"
+                keyPassword = System.getenv("NEX_KEYSTORE_PASSWORD")
+            }
         }
     }
 
@@ -44,6 +60,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

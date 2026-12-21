@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nexvps.app.BuildConfig
 import com.nexvps.app.runtime.RuntimeConfig
 import com.nexvps.app.runtime.RuntimeViewModel
 import com.nexvps.app.ui.theme.StatusStopped
@@ -53,6 +54,10 @@ fun RuntimeScreen(viewModel: RuntimeViewModel = viewModel()) {
             text = "Runtime Linux",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Versi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            color = TextMuted
         )
 
         Card(
