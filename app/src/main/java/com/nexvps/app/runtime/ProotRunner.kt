@@ -48,6 +48,8 @@ class ProotRunner(private val paths: RuntimePaths) {
             builder.environment().apply {
                 put("PROOT_LOADER", paths.prootLoader.absolutePath)
                 put("PROOT_TMP_DIR", paths.tmpDir.absolutePath)
+                // Linker Android tidak mencari DT_NEEDED di nativeLibraryDir untuk executable yang dijalankan langsung.
+                put("LD_LIBRARY_PATH", paths.nativeLibDir.absolutePath)
             }
             val process = builder.start()
 

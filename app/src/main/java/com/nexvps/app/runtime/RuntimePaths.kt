@@ -13,9 +13,9 @@ class RuntimePaths(context: Context) {
     val tmpDir: File = File(runtimeDir, "tmp")
     val rootfsArchive: File = File(downloadsDir, RuntimeConfig.ROOTFS_FILE)
 
-    private val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-    val prootBinary: File = File(nativeDir, "libproot.so")
-    val prootLoader: File = File(nativeDir, "libproot-loader.so")
+    val nativeLibDir: File = File(context.applicationInfo.nativeLibraryDir)
+    val prootBinary: File = File(nativeLibDir, "libproot.so")
+    val prootLoader: File = File(nativeLibDir, "libproot-loader.so")
 
     fun ensureDirs() {
         listOf(runtimeDir, downloadsDir, tmpDir).forEach { it.mkdirs() }
