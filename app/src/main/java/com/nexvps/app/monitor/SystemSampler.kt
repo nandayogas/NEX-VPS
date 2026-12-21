@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.TrafficStats
 import android.os.Process
 import android.os.StatFs
+import android.os.SystemClock
 import java.io.File
 
 data class SystemSnapshot(
@@ -48,8 +49,8 @@ class SystemSampler(private val context: Context) {
         }
         if (cpuNow != null) prevCpu = cpuNow
 
-        val uptime = runCatching { ProcParsers.parseUptimeSeconds(File("/proc/uptime").readText()) }
-            .getOrNull()
+        // elapsedRealtime tersedia di semua Android 8+ tanpa bergantung pada /proc.
+        val uptime = SystemClock.elapsedRealtime() / 1000.0
 
         val fs = runCatching { StatFs(context.filesDir.absolutePath) }.getOrNull()
 

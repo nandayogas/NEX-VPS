@@ -13,16 +13,27 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Jumlah sampel yang disimpan untuk grafik sparkline. */
+private const val HISTORY_SIZE = 60
+
 data class MonitorUiState(
     val system: SystemSnapshot? = null,
     val processes: List<GuestProcess> = emptyList(),
+    val cpuHistory: List<Double> = emptyList(),
+    val ramHistory: List<Double> = emptyList(),
     val message: String? = null
 ) {
     val guestRunning: Boolean get() = processes.any { it.isGuestRuntime }
 
     val guestRssKb: Long get() = processes.sumOf { it.rssKb }
 
-    /** Umur proses PRoot tertua, dihitung dari selisih uptime perangkat dan waktu start proses. */
+    /** Jumlah CPU% semua proses NEX VPS. Null bila belum ada sampel kedua. */
+    val guestCpuPercent: Double? get() {
+        val values = processes.mapNotNull { it.cpuPercent }
+        return if (values.isEmpty()) null else values.sum()
+    }
+
+    /** Umur proses PRoot tertua. */
     val guestUptimeSec: Double? get() {
         val up = system?.deviceUptimeSec ?: return null
         val oldest = processes.filter { it.isGuestRuntime }.minOfOrNull { it.startTicks } ?: return null
@@ -43,7 +54,22 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             lock.withLock {
                 val (sys, procs) = withContext(Dispatchers.IO) { sampler.sample() to processes.list() }
-                _state.update { it.copy(system = sys, processes = procs) }
+                _state.update { prev ->
+                    val total = sys.memTotalKb
+                    val avail = sys.memAvailableKb
+                    val ramPct = if (total != null && avail != null && total > 0) {
+                        (total - avail).toDouble() / total * 100.0
+                    } else {
+                        null
+                    }
+                    val cpu = sys.cpuPercent
+                    prev.copy(
+                        system = sys,
+                        processes = procs,
+                        cpuHistory = (prev.cpuHistory + listOfNotNull(cpu)).takeLast(HISTORY_SIZE),
+                        ramHistory = (prev.ramHistory + listOfNotNull(ramPct)).takeLast(HISTORY_SIZE)
+                    )
+                }
             }
         }
     }

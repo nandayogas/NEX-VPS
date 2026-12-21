@@ -27,3 +27,9 @@
 5. Tekan **Hentikan** pada proses `sleep`. Proses harus hilang dari daftar dalam beberapa detik.
 6. Tekan **Hentikan semua**, lalu konfirmasi. Semua proses NEX VPS berhenti, dan aplikasi tetap terbuka.
 7. Pastikan RAM perangkat dan RAM proses NEX VPS berubah saat menjalankan `dd if=/dev/zero of=/dev/null bs=1M count=500` atau perintah lain yang memakai memori.
+
+## Revisi setelah tes di perangkat
+- **Uptime perangkat** memakai `SystemClock.elapsedRealtime()`, bukan `/proc/uptime`. Nilai ini ikut menghitung waktu tidur perangkat, jadi bisa sedikit lebih besar dari uptime kernel.
+- **CPU perangkat** tetap dibaca dari `/proc/stat`. Jika ROM memblokirnya, nilai ditampilkan sebagai "Tidak terbaca". Sebagai gantinya ada **CPU proses NEX VPS**, yang dihitung dari proses milik aplikasi dan selalu tersedia selama proses berjalan. Nilainya bisa lebih dari 100% jika proses memakai banyak thread.
+- **Grafik sparkline** untuk CPU dan RAM perangkat menyimpan 60 sampel terakhir, sekitar 2 menit pada polling 2 detik. Riwayat hilang saat aplikasi ditutup.
+- Layout metrik diubah menjadi label di atas nilai.
