@@ -26,6 +26,7 @@ import com.nexvps.app.ui.screens.OnboardingScreen
 import com.nexvps.app.ui.screens.PlaceholderScreen
 import com.nexvps.app.ui.screens.RuntimeScreen
 import com.nexvps.app.ui.screens.SplashScreen
+import com.nexvps.app.ui.screens.TerminalScreen
 import com.nexvps.app.ui.theme.Accent
 import com.nexvps.app.ui.theme.SurfaceDark
 import com.nexvps.app.ui.theme.SurfaceVariantDark
@@ -86,10 +87,7 @@ fun NexVpsApp() {
             }
             composable(Route.Home.route) { HomeScreen() }
             composable(Route.Terminal.route) {
-                PlaceholderScreen(
-                    title = "Terminal",
-                    message = "GNU Bash terminal dijadwalkan di Fase 3."
-                )
+                TerminalScreen()
             }
             composable(Route.Files.route) {
                 PlaceholderScreen(
