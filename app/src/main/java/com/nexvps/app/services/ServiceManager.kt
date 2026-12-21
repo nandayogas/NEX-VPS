@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap
 
 data class ServiceStatus(val pid: Int?, val running: Boolean)
@@ -45,6 +47,9 @@ class ServiceManager(private val paths: RuntimePaths) {
             check(isInstalled(spec)) { "${spec.title} belum terpasang. Pasang ${spec.packageName} di tab Apps." }
             runner.binaryIssue()?.let { error(it) }
             check(!status(spec).running) { "${spec.title} sudah berjalan." }
+            check(portFree(port)) {
+                "Port $port sudah dipakai proses lain. Ganti port di kartu layanan lalu coba lagi."
+            }
 
             paths.ensureDirs()
             servicesDir.mkdirs()
@@ -137,6 +142,18 @@ class ServiceManager(private val paths: RuntimePaths) {
         }
         error("${spec.title} tidak siap dalam ${START_TIMEOUT_MS / 1000} detik:\n${readLog(spec, LOG_TAIL_LINES)}")
     }
+
+    /**
+     * Mencoba bind ke port di host. PRoot tidak memisahkan jaringan, jadi port yang terpakai di guest
+     * juga terpakai di host. SO_REUSEADDR tetap menolak bind ke port yang sedang LISTEN, tetapi tidak
+     * menolak socket TIME_WAIT sisa koneksi lama.
+     */
+    fun portFree(port: Int): Boolean = runCatching {
+        ServerSocket().use { socket ->
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress(port))
+        }
+    }.isSuccess
 
     private fun killIfOwned(spec: ServiceSpec) {
         val pid = runCatching { ServiceConfig.parsePid(pidFile(spec).readText()) }.getOrNull() ?: return
