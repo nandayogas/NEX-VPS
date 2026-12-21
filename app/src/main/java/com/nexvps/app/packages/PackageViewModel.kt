@@ -125,6 +125,9 @@ class PackageViewModel(application: Application) : AndroidViewModel(application)
 
     fun requestUpgradeAll() = requestPlan(ApkAction.UPGRADE, emptyList())
 
+    /** Pasang semua paket server Fase 7 sekaligus. Pratinjau tetap ditampilkan sebelum konfirmasi. */
+    fun requestInstallServerPackages() = requestPlan(ApkAction.INSTALL, ServerPackages.names)
+
     fun confirmPending() {
         if (busy) return
         val p = pending ?: return

@@ -2,6 +2,10 @@ package com.nexvps.app.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,10 +23,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,13 +44,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexvps.app.monitor.GuestProcess
 import com.nexvps.app.monitor.MonitorUiState
 import com.nexvps.app.monitor.MonitorViewModel
+import com.nexvps.app.services.ServiceCardState
+import com.nexvps.app.services.ServiceUiState
+import com.nexvps.app.services.ServiceViewModel
 import com.nexvps.app.ui.theme.Accent
 import com.nexvps.app.ui.theme.StatusRunning
 import com.nexvps.app.ui.theme.StatusStopped
@@ -56,13 +70,16 @@ private const val GB = MB * 1024
 
 @Composable
 fun HomeScreen(viewModel: MonitorViewModel = viewModel()) {
+    val serviceVm: ServiceViewModel = viewModel()
     val state by viewModel.state.collectAsState()
+    val services by serviceVm.state.collectAsState()
     var confirmStop by rememberSaveable { mutableStateOf(false) }
 
     // Polling hanya berjalan selama layar Home tampil.
     LaunchedEffect(Unit) {
         while (true) {
             viewModel.refresh()
+            serviceVm.refresh()
             delay(2_000)
         }
     }
@@ -83,6 +100,16 @@ fun HomeScreen(viewModel: MonitorViewModel = viewModel()) {
             )
         }
         item { StatusCard(state) }
+        item {
+            ServicesCard(
+                state = services,
+                onStart = serviceVm::start,
+                onStop = serviceVm::stop,
+                onRestart = serviceVm::restart,
+                onSavePort = serviceVm::savePort,
+                onLog = serviceVm::showLog
+            )
+        }
         item { MetricsCard(state) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,6 +141,31 @@ fun HomeScreen(viewModel: MonitorViewModel = viewModel()) {
         }
     }
 
+    services.logTitle?.let { title ->
+        AlertDialog(
+            onDismissRequest = serviceVm::closeLog,
+            title = { Text(title) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = services.logText,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = serviceVm::closeLog) {
+                    Text("Tutup")
+                }
+            }
+        )
+    }
+
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
@@ -138,6 +190,119 @@ fun HomeScreen(viewModel: MonitorViewModel = viewModel()) {
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ServicesCard(
+    state: ServiceUiState,
+    onStart: (String) -> Unit,
+    onStop: (String) -> Unit,
+    onRestart: (String) -> Unit,
+    onSavePort: (String, String) -> Unit,
+    onLog: (String) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = "Layanan", fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "Berhenti saat aplikasi ditutup. Port di bawah 1024 tidak bisa dipakai.",
+                color = TextMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            state.cards.forEach { card ->
+                Spacer(modifier = Modifier.size(12.dp))
+                ServiceRow(
+                    card = card,
+                    busy = state.busyId != null,
+                    onStart = { onStart(card.spec.id) },
+                    onStop = { onStop(card.spec.id) },
+                    onRestart = { onRestart(card.spec.id) },
+                    onSavePort = { text -> onSavePort(card.spec.id, text) },
+                    onLog = { onLog(card.spec.id) }
+                )
+            }
+            state.message?.let {
+                Spacer(modifier = Modifier.size(12.dp))
+                Text(text = it, color = TextMuted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRow(
+    card: ServiceCardState,
+    busy: Boolean,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onRestart: () -> Unit,
+    onSavePort: (String) -> Unit,
+    onLog: () -> Unit
+) {
+    var draft by rememberSaveable(card.port) { mutableStateOf(card.port.toString()) }
+    val canControl = card.installed && !busy
+    val statusText = when {
+        !card.installed -> "Belum terpasang. Pasang ${card.spec.packageName} di tab Apps."
+        card.running -> "Berjalan · PID ${card.pid ?: "-"} · port ${card.port}"
+        else -> "Berhenti · port ${card.port}"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = card.spec.title, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = statusText,
+                    color = if (card.running) StatusRunning else TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it.filter(Char::isDigit).take(5) },
+                singleLine = true,
+                label = { Text("Port") },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { onSavePort(draft) }),
+                modifier = Modifier.width(120.dp)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (card.running) {
+                OutlinedButton(
+                    onClick = onStop,
+                    enabled = canControl,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Stop", color = StatusStopped)
+                }
+                OutlinedButton(
+                    onClick = onRestart,
+                    enabled = canControl,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Restart")
+                }
+            } else {
+                Button(
+                    onClick = onStart,
+                    enabled = canControl,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Start")
+                }
+            }
+            OutlinedButton(onClick = onLog, modifier = Modifier.weight(1f)) {
+                Text("Log")
+            }
+        }
     }
 }
 

@@ -49,6 +49,7 @@ import com.nexvps.app.packages.ApkAction
 import com.nexvps.app.packages.ApkCommands
 import com.nexvps.app.packages.PackageViewModel
 import com.nexvps.app.packages.PendingAction
+import com.nexvps.app.packages.ServerPackages
 import com.nexvps.app.runtime.RuntimeConfig
 import com.nexvps.app.ui.theme.Accent
 import com.nexvps.app.ui.theme.StatusRunning
@@ -109,7 +110,10 @@ fun PackageScreen(viewModel: PackageViewModel = viewModel()) {
             }
         }
         when (tab) {
-            0 -> searchSection(viewModel)
+            0 -> {
+                serverSection(viewModel)
+                searchSection(viewModel)
+            }
             1 -> installedSection(viewModel)
             else -> logSection(viewModel)
         }
@@ -202,6 +206,42 @@ private fun ActionRow(vm: PackageViewModel) {
             }
             vm.operationLabel?.let { Text(text = "Sedang berjalan: $it", color = TextMuted) }
         }
+    }
+}
+
+/** Paket server Fase 7. Status dibaca dari daftar paket terpasang, bukan dari data contoh. */
+private fun LazyListScope.serverSection(vm: PackageViewModel) {
+    item {
+        Text(text = "Paket server", fontWeight = FontWeight.SemiBold)
+    }
+    item {
+        Text(
+            text = "Dipasang lewat apk. Setiap perubahan tetap menampilkan pratinjau dulu.",
+            color = TextMuted,
+            fontSize = 12.sp
+        )
+    }
+    item {
+        Button(
+            onClick = vm::requestInstallServerPackages,
+            enabled = vm.ready && !vm.busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Pasang semua paket server")
+        }
+    }
+    items(ServerPackages.ALL, key = { it.name }) { pkg ->
+        val installed = vm.installed.firstOrNull { it.name == pkg.name }
+        PackageCard(
+            name = pkg.name,
+            version = installed?.version ?: "",
+            detail = pkg.title,
+            installed = installed != null,
+            isProtected = false,
+            actionEnabled = vm.ready && !vm.busy,
+            onInstall = { vm.requestInstall(pkg.name) },
+            onRemove = { vm.requestRemove(pkg.name) }
+        )
     }
 }
 
