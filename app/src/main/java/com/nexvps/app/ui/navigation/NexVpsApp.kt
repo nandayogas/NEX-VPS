@@ -24,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import com.nexvps.app.ui.screens.HomeScreen
 import com.nexvps.app.ui.screens.OnboardingScreen
 import com.nexvps.app.ui.screens.PlaceholderScreen
+import com.nexvps.app.ui.screens.RuntimeScreen
 import com.nexvps.app.ui.screens.SplashScreen
 import com.nexvps.app.ui.theme.Accent
 import com.nexvps.app.ui.theme.SurfaceDark
@@ -103,10 +104,7 @@ fun NexVpsApp() {
                 )
             }
             composable(Route.More.route) {
-                PlaceholderScreen(
-                    title = "More",
-                    message = "Memory Manager, Service Manager, AI Manager, Settings, dan About dijadwalkan di fase berikutnya."
-                )
+                RuntimeScreen()
             }
         }
     }

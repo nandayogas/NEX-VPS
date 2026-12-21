@@ -59,7 +59,7 @@ fun HomeScreen() {
                 }
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    text = "Runtime Linux belum terpasang. Tombol start, stop, dan restart akan aktif setelah Fase 2.",
+                    text = "Tombol start, stop, dan restart akan aktif setelah Fase 5. Install runtime Linux ada di tab More.",
                     color = TextMuted
                 )
             }
