@@ -9,7 +9,7 @@ Aplikasi Android yang menjalankan userspace Linux Alpine ARM64 di perangkat tanp
 - [ ] Fase 2: Runtime PRoot dan Alpine rootfs
 - [x] Fase 3: Terminal GNU Bash
 - [x] Fase 4: File manager (lihat `docs/phase-4.md`)
-- [ ] Fase 5: Process manager dan resource monitor
+- [x] Fase 5: Process manager dan resource monitor (lihat `docs/phase-5.md`)
 - [ ] Fase 6: Alpine package manager
 - [ ] Fase 7: Python, Node.js, Nginx, Git, SSH
 - [ ] Fase 8: Memory Manager
