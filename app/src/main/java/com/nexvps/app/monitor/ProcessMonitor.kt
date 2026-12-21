@@ -82,9 +82,19 @@ class ProcessMonitor(
         return out.sortedByDescending { it.rssKb }
     }
 
-    /** Mengirim SIGTERM. Aplikasi sendiri tidak pernah dihentikan lewat fungsi ini. */
+    /**
+     * Mengirim SIGHUP. Shell interaktif (bash -l) mengabaikan SIGTERM, tetapi berhenti saat
+     * terminalnya tertutup, dan SIGHUP adalah sinyal yang sama dengan yang dipakai saat menutup sesi terminal.
+     * Aplikasi sendiri tidak pernah dihentikan lewat fungsi ini.
+     */
     fun terminate(pid: Int): Result<Unit> = runCatching {
         require(pid != myPid) { "Tidak bisa menghentikan aplikasi NEX VPS sendiri" }
-        Os.kill(pid, OsConstants.SIGTERM)
+        Os.kill(pid, OsConstants.SIGHUP)
+    }
+
+    /** Dipanggil setelah jeda. Hanya mengirim SIGKILL bila proses masih ada. */
+    fun forceKill(pid: Int): Result<Unit> = runCatching {
+        require(pid != myPid) { "Tidak bisa menghentikan aplikasi NEX VPS sendiri" }
+        if (File("/proc/$pid").exists()) Os.kill(pid, OsConstants.SIGKILL)
     }
 }

@@ -33,3 +33,7 @@
 - **CPU perangkat** tetap dibaca dari `/proc/stat`. Jika ROM memblokirnya, nilai ditampilkan sebagai "Tidak terbaca". Sebagai gantinya ada **CPU proses NEX VPS**, yang dihitung dari proses milik aplikasi dan selalu tersedia selama proses berjalan. Nilainya bisa lebih dari 100% jika proses memakai banyak thread.
 - **Grafik sparkline** untuk CPU dan RAM perangkat menyimpan 60 sampel terakhir, sekitar 2 menit pada polling 2 detik. Riwayat hilang saat aplikasi ditutup.
 - Layout metrik diubah menjadi label di atas nilai.
+
+## Revisi kedua: penghentian proses
+- Penghentian sekarang memakai **SIGHUP**, bukan SIGTERM. Bash interaktif mengabaikan SIGTERM, sehingga shell tidak pernah berhenti. SIGHUP adalah sinyal yang sama dengan saat sesi terminal ditutup.
+- Setelah 1,5 detik, proses yang masih hidup menerima **SIGKILL**. Setelah shell berhenti, `libproot.so` ikut selesai karena tidak punya proses anak lagi.

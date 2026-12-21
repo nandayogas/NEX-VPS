@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,9 @@ import kotlinx.coroutines.withContext
 
 /** Jumlah sampel yang disimpan untuk grafik sparkline. */
 private const val HISTORY_SIZE = 60
+
+/** Jeda sebelum SIGKILL, memberi shell kesempatan keluar sendiri setelah SIGHUP. */
+private const val GRACE_MS = 1_500L
 
 data class MonitorUiState(
     val system: SystemSnapshot? = null,
@@ -80,25 +84,40 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
                 withContext(Dispatchers.IO) { processes.terminate(pid) }
             }
             val msg = result.fold(
-                onSuccess = { "Proses $pid dikirim sinyal berhenti" },
+                onSuccess = { "Proses $pid diminta berhenti" },
                 onFailure = { "Gagal menghentikan proses $pid: ${it.message}" }
             )
             _state.update { it.copy(message = msg) }
+            refresh()
+
+            delay(GRACE_MS)
+            lock.withLock {
+                withContext(Dispatchers.IO) { processes.forceKill(pid) }
+            }
             refresh()
         }
     }
 
     fun terminateAllGuest() {
         viewModelScope.launch {
-            val msg = lock.withLock {
+            val targets = lock.withLock {
                 withContext(Dispatchers.IO) {
-                    val targets = processes.list().filter { !it.isSelf }
-                    val failed = targets.count { processes.terminate(it.pid).isFailure }
-                    val ok = targets.size - failed
-                    "$ok proses dihentikan" + if (failed > 0) ", $failed gagal" else ""
+                    processes.list().filter { !it.isSelf }.map { it.pid }
                 }
             }
-            _state.update { it.copy(message = msg) }
+            val failed = lock.withLock {
+                withContext(Dispatchers.IO) { targets.count { processes.terminate(it).isFailure } }
+            }
+            val ok = targets.size - failed
+            _state.update {
+                it.copy(message = "$ok proses diminta berhenti" + if (failed > 0) ", $failed gagal" else "")
+            }
+            refresh()
+
+            delay(GRACE_MS)
+            lock.withLock {
+                withContext(Dispatchers.IO) { targets.forEach { processes.forceKill(it) } }
+            }
             refresh()
         }
     }
