@@ -24,7 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import com.nexvps.app.ui.screens.FileManagerScreen
 import com.nexvps.app.ui.screens.HomeScreen
 import com.nexvps.app.ui.screens.OnboardingScreen
-import com.nexvps.app.ui.screens.PlaceholderScreen
+import com.nexvps.app.ui.screens.PackageScreen
 import com.nexvps.app.ui.screens.RuntimeScreen
 import com.nexvps.app.ui.screens.SplashScreen
 import com.nexvps.app.ui.screens.TerminalScreen
@@ -94,10 +94,7 @@ fun NexVpsApp() {
                 FileManagerScreen()
             }
             composable(Route.Apps.route) {
-                PlaceholderScreen(
-                    title = "Apps",
-                    message = "Package manager Alpine dijadwalkan di Fase 6."
-                )
+                PackageScreen()
             }
             composable(Route.More.route) {
                 RuntimeScreen()

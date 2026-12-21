@@ -194,11 +194,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         message = "Memasang bash. Butuh internet, bisa beberapa menit..."
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    // Minirootfs Alpine tidak punya resolv.conf, jadi DNS perlu diisi manual.
-                    File(paths.rootfsDir, "etc/resolv.conf")
-                        .writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
-                }
+                withContext(Dispatchers.IO) { GuestSetup.ensureDns(paths) }
                 val result = runner
                     .run("apk update && apk add --no-cache bash", timeoutSeconds = 900)
                     .getOrThrow()
