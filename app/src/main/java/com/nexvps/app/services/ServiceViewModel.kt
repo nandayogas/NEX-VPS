@@ -58,15 +58,19 @@ class ServiceViewModel(application: Application) : AndroidViewModel(application)
 
     fun start(id: String) = runOperation(id, "Memulai") { spec ->
         manager.start(spec, portOf(spec)).getOrThrow()
+        SandboxService.acquire(getApplication())
     }
 
     fun stop(id: String) = runOperation(id, "Menghentikan") { spec ->
         manager.stop(spec).getOrThrow()
+        SandboxService.release(getApplication())
     }
 
     fun restart(id: String) = runOperation(id, "Memulai ulang") { spec ->
         manager.stop(spec).getOrThrow()
+        SandboxService.release(getApplication())
         manager.start(spec, portOf(spec)).getOrThrow()
+        SandboxService.acquire(getApplication())
     }
 
     /** Menyimpan port. Perubahan berlaku saat layanan dimulai berikutnya. */
