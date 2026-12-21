@@ -21,6 +21,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.nexvps.app.ui.screens.FileManagerScreen
 import com.nexvps.app.ui.screens.HomeScreen
 import com.nexvps.app.ui.screens.OnboardingScreen
 import com.nexvps.app.ui.screens.PlaceholderScreen
@@ -90,10 +91,7 @@ fun NexVpsApp() {
                 TerminalScreen()
             }
             composable(Route.Files.route) {
-                PlaceholderScreen(
-                    title = "Files",
-                    message = "File manager dijadwalkan di Fase 4."
-                )
+                FileManagerScreen()
             }
             composable(Route.Apps.route) {
                 PlaceholderScreen(

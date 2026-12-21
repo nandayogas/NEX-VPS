@@ -20,8 +20,8 @@ android {
         applicationId = "com.nexvps.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-phase2"
+        versionCode = 4
+        versionName = "0.4.0-phase4"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -64,4 +64,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("org.apache.commons:commons-compress:1.27.1")
+
+    testImplementation("junit:junit:4.13.2")
 }
