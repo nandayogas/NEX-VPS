@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.nexvps.app.MainActivity
@@ -32,6 +33,8 @@ class SandboxService : Service() {
         private const val CHANNEL_ID = "nex_sandbox"
         private const val NOTIF_ID = 1
         private const val WATCH_INTERVAL_MS = 5_000L
+        private const val EXTRA_ID = "service_id"
+        private const val TAG = "NexSandbox"
         private val lock = Any()
         private val users = HashSet<String>()
 
@@ -40,7 +43,15 @@ class SandboxService : Service() {
             synchronized(lock) {
                 val wasEmpty = users.isEmpty()
                 users.add(serviceId)
-                if (wasEmpty) ContextCompat.startForegroundService(app, Intent(app, SandboxService::class.java))
+                if (wasEmpty) {
+                    try {
+                        val intent = Intent(app, SandboxService::class.java).putExtra(EXTRA_ID, serviceId)
+                        ContextCompat.startForegroundService(app, intent)
+                    } catch (e: Exception) {
+                        users.remove(serviceId)
+                        throw e
+                    }
+                }
             }
         }
 
@@ -61,6 +72,7 @@ class SandboxService : Service() {
     override fun onCreate() {
         super.onCreate()
         manager = ServiceManager(RuntimePaths(this))
+        Log.i(TAG, "SandboxService onCreate")
         val channels = getSystemService(NotificationManager::class.java)
         if (channels.getNotificationChannel(CHANNEL_ID) == null) {
             channels.createNotificationChannel(
@@ -70,6 +82,10 @@ class SandboxService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val who = intent?.getStringExtra(EXTRA_ID)
+        Services.ALL.firstOrNull { it.id == who }?.let {
+            manager.appendLog(it, "Foreground service aktif (onStartCommand).")
+        }
         val notification = buildNotification(lowRam)
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
