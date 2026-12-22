@@ -41,16 +41,15 @@ class SandboxService : Service() {
         fun acquire(context: Context, serviceId: String) {
             val app = context.applicationContext
             synchronized(lock) {
-                val wasEmpty = users.isEmpty()
+                // Selalu dipanggil, supaya service hidup lagi walaupun ID masih tercatat
+                // dari sesi sebelumnya yang proses-nya sudah mati.
                 users.add(serviceId)
-                if (wasEmpty) {
-                    try {
-                        val intent = Intent(app, SandboxService::class.java).putExtra(EXTRA_ID, serviceId)
-                        ContextCompat.startForegroundService(app, intent)
-                    } catch (e: Exception) {
-                        users.remove(serviceId)
-                        throw e
-                    }
+                try {
+                    val intent = Intent(app, SandboxService::class.java).putExtra(EXTRA_ID, serviceId)
+                    ContextCompat.startForegroundService(app, intent)
+                } catch (e: Exception) {
+                    users.remove(serviceId)
+                    throw e
                 }
             }
         }
